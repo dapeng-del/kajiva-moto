@@ -1,0 +1,27 @@
+# Android / Gradle
+.gradle/
+build/
+out/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.dex
+*.jks
+*.keystore
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# macOS
+.DS_Store
+
+# Gradle（android/ 工程）
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
