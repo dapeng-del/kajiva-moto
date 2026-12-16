@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: 云端编译调试包
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'android/**'
+      - '.github/workflows/debug-apk.yml'
+permissions:
+  contents: read
+concurrency:
+  group: debug-apk-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  BUILD_TOOLS: 37.0.0
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: 补齐二进制文件
+        run: |
+          base=https://raw.githubusercontent.com/zhanxin-xu/MotoDeck/main
+          mkdir -p android/gradle/wrapper
+          curl -fsSL "$base/android/gradle/wrapper/gradle-wrapper.jar" -o android/gradle/wrapper/gradle-wrapper.jar
+          for d in hdpi mdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "android/app/src/main/res/mipmap-$d"
+            curl -fsSL "$base/android/app/src/main/res/mipmap-$d/ic_launcher_foreground.png" -o "android/app/src/main/res/mipmap-$d/ic_launcher_foreground.png"
+          done
+          chmod +x android/gradlew || true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/*.versions.toml
+            android/gradle/wrapper/gradle-wrapper.properties
+      - name: 安装 Android SDK 组件
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;${BUILD_TOOLS}" > /dev/null
+      - name: 编译调试包
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: 整理安装包
+        id: apk
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          OUT="Kajiva-Moto-debug-${GITHUB_SHA::7}.apk"
+          cp "$APK" "$OUT"
+          sha256sum "$OUT" > "$OUT.sha256"
+          ls -lh "$OUT"
+          echo "file=$OUT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kajiva-Moto-debug-${{ github.sha }}
+          path: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.file }}.sha256
+          if-no-files-found: error
+          retention-days: 14
